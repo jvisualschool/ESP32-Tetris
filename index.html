@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IINE Controller Preview</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #1a1a1e;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    color: #ccc;
+    gap: 20px;
+  }
+
+  h1 {
+    font-size: 14px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: #555;
+  }
+
+  .frame {
+    position: relative;
+    width: 480px;
+    height: 320px;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.05);
+  }
+
+  .frame img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  /* Button overlays */
+  .btn {
+    position: absolute;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(255,255,255,0);
+    border: 2px solid rgba(255,255,255,0);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: bold;
+    color: rgba(255,255,255,0);
+    user-select: none;
+  }
+
+  .btn:hover {
+    background: rgba(255,255,255,0.12);
+    border-color: rgba(255,255,255,0.3);
+    color: rgba(255,255,255,0.6);
+  }
+
+  .btn.active {
+    background: rgba(255,255,180,0.35);
+    border-color: rgba(255,255,180,0.8);
+    box-shadow: 0 0 18px rgba(255,255,150,0.5);
+    color: rgba(255,255,255,0.9);
+  }
+
+  /* Status bar */
+  .status {
+    font-size: 11px;
+    color: #444;
+    letter-spacing: 1px;
+  }
+
+  .status span {
+    color: #888;
+    font-weight: bold;
+  }
+
+  /* Pressed log */
+  .log {
+    width: 480px;
+    background: #0d0d10;
+    border: 1px solid #222;
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 12px;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    min-height: 36px;
+    color: #00ff88;
+    letter-spacing: 0.5px;
+  }
+
+  .log .ts { color: #334; }
+  .log .ev { color: #00ff88; }
+
+  /* Scale hint */
+  .hint {
+    font-size: 11px;
+    color: #333;
+  }
+</style>
+</head>
+<body>
+
+<h1>IINE L1161 · Controller Preview</h1>
+
+<div class="frame" id="frame">
+  <img src="preview_iine.png" alt="IINE Controller" draggable="false">
+
+  <!-- D-pad overlays (r=24 → diameter=48) -->
+  <div class="btn" id="btn-up"    style="left:154px; top:90px;  width:48px; height:48px;" data-label="↑">↑</div>
+  <div class="btn" id="btn-dn"    style="left:154px; top:224px; width:48px; height:48px;" data-label="↓">↓</div>
+  <div class="btn" id="btn-lf"    style="left:87px;  top:157px; width:48px; height:48px;" data-label="←">←</div>
+  <div class="btn" id="btn-rt"    style="left:231px; top:157px; width:48px; height:48px;" data-label="→">→</div>
+
+  <!-- A / B overlays — same size as arrows (r=24 → diameter=48) -->
+  <div class="btn" id="btn-a"     style="left:368px; top:91px;  width:48px; height:48px;" data-label="A">A</div>
+  <div class="btn" id="btn-b"     style="left:368px; top:228px; width:48px; height:48px;" data-label="B">B</div>
+</div>
+
+<div class="status">
+  Click buttons to preview glow &nbsp;·&nbsp; <span id="cur">IDLE</span>
+</div>
+
+<div class="log" id="log">
+  <span class="ts">00:00.000</span>&nbsp;<span class="ev">— ready —</span>
+</div>
+
+<div class="hint">480 × 320 px · actual display size</div>
+
+<script>
+  const startTime = Date.now();
+
+  function ts() {
+    const ms = Date.now() - startTime;
+    const s  = Math.floor(ms / 1000);
+    const m  = Math.floor(s / 60);
+    const mm = String(m).padStart(2,'0');
+    const ss = String(s % 60).padStart(2,'0');
+    const ms3= String(ms % 1000).padStart(3,'0');
+    return `${mm}:${ss}.${ms3}`;
+  }
+
+  const log   = document.getElementById('log');
+  const cur   = document.getElementById('cur');
+  let   logLines = [];
+
+  function pushLog(label, state) {
+    const line = `<span class="ts">${ts()}</span>&nbsp;<span class="ev">${label} ${state}</span>`;
+    logLines.push(line);
+    if (logLines.length > 4) logLines.shift();
+    log.innerHTML = logLines.join('<br>');
+    cur.textContent = state === 'PRESS' ? label : 'IDLE';
+  }
+
+  document.querySelectorAll('.btn').forEach(btn => {
+    const label = btn.dataset.label;
+
+    btn.addEventListener('mousedown', e => {
+      e.preventDefault();
+      btn.classList.add('active');
+      pushLog(label, 'PRESS');
+    });
+
+    btn.addEventListener('mouseup', () => {
+      btn.classList.remove('active');
+      pushLog(label, 'RELEASE');
+    });
+
+    btn.addEventListener('mouseleave', () => {
+      if (btn.classList.contains('active')) {
+        btn.classList.remove('active');
+        pushLog(label, 'RELEASE');
+      }
+    });
+
+    // Touch support
+    btn.addEventListener('touchstart', e => {
+      e.preventDefault();
+      btn.classList.add('active');
+      pushLog(label, 'PRESS');
+    }, { passive: false });
+
+    btn.addEventListener('touchend', () => {
+      btn.classList.remove('active');
+      pushLog(label, 'RELEASE');
+    });
+  });
+
+  // Keyboard support
+  const keyMap = {
+    'ArrowUp':    'btn-up',
+    'ArrowDown':  'btn-dn',
+    'ArrowLeft':  'btn-lf',
+    'ArrowRight': 'btn-rt',
+    'a': 'btn-a', 'A': 'btn-a',
+    'b': 'btn-b', 'B': 'btn-b',
+  };
+
+  document.addEventListener('keydown', e => {
+    const id = keyMap[e.key];
+    if (!id) return;
+    e.preventDefault();
+    const el = document.getElementById(id);
+    if (!el.classList.contains('active')) {
+      el.classList.add('active');
+      pushLog(el.dataset.label, 'PRESS');
+    }
+  });
+
+  document.addEventListener('keyup', e => {
+    const id = keyMap[e.key];
+    if (!id) return;
+    const el = document.getElementById(id);
+    el.classList.remove('active');
+    pushLog(el.dataset.label, 'RELEASE');
+  });
+</script>
+</body>
+</html>
